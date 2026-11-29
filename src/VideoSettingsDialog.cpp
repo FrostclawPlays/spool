@@ -195,7 +195,7 @@ QWidget *VideoSettingsDialog::buildScalingTab()
         filters << choice;
     }
     QList<Choice> filtersOrSame = filters;
-    filtersOrSame.prepend({QString(), tr("Same as upscaling"), tr("Use the upscaling filter for this too.")});
+    filtersOrSame.prepend(Choice{QString(), tr("Same as upscaling"), tr("Use the upscaling filter for this too.")});
 
     auto *filterBox = new QGroupBox(tr("Filters"), page);
     auto *form = new QFormLayout(filterBox);
@@ -260,7 +260,7 @@ QWidget *VideoSettingsDialog::buildColorTab()
     const auto plain = [](std::initializer_list<const char *> names) {
         QList<Choice> list;
         for (const char *name : names)
-            list.append({QString::fromLatin1(name), {}, {}});
+            list.append(Choice{QString::fromLatin1(name), {}, {}});
         return list;
     };
 

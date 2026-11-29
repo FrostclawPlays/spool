@@ -105,10 +105,10 @@ QList<QPair<QString, QString>> VideoSettings::startupOptions() const
 {
     QList<QPair<QString, QString>> options;
     for (auto it = overrides.cbegin(); it != overrides.cend(); ++it)
-        options.append({it.key(), it.value()});
+        options.append(QPair<QString, QString>{it.key(), it.value()});
     for (const Line &line : parseAdvanced(advanced)) {
         if (line.problem.isEmpty())
-            options.append({line.option, line.value});
+            options.append(QPair<QString, QString>{line.option, line.value});
     }
     return options;
 }

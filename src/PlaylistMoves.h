@@ -80,7 +80,7 @@ inline Plan plan(int count, QList<int> rows, int slot)
         const int to = anchor < 0 ? static_cast<int>(order.size()) : static_cast<int>(order.indexOf(anchor));
         if (to == from || to == from + 1)
             continue; // already there
-        result.moves.append({from, to});
+        result.moves.append(Move{from, to});
         order.removeAt(from);
         order.insert(to > from ? to - 1 : to, id);
     }

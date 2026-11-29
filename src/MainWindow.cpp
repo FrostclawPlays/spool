@@ -2003,7 +2003,7 @@ void MainWindow::savePlaylist()
         if (i == playing && title == playingTag)
             title.clear();
         if (!location.isEmpty())
-            entries.append({location, title});
+            entries.append(PlaylistFile::Entry{location, title});
     }
     if (entries.isEmpty()) {
         statusBar()->showMessage(tr("The playlist is empty, so there is nothing to save."), 6000);

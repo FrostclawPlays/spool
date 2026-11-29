@@ -254,21 +254,21 @@ CodecDialog::CodecDialog(QWidget *parent, bool showHardwareTab)
 
     QVector<QStringList> decoderRows;
     for (const auto &row : FFmpegInfo::decoders())
-        decoderRows.append({row.name, row.type, row.codec, row.description});
+        decoderRows.append(QStringList{row.name, row.type, row.codec, row.description});
     tabs->addTab(makeFilteredTable(tabs, {tr("Decoder"), tr("Type"), tr("Codec"), tr("Description")},
                                    decoderRows),
                  tr("Decoders (%1)").arg(decoderRows.size()));
 
     QVector<QStringList> demuxerRows;
     for (const auto &row : FFmpegInfo::demuxers())
-        demuxerRows.append({row.name, row.description, row.extensions});
+        demuxerRows.append(QStringList{row.name, row.description, row.extensions});
     tabs->addTab(makeFilteredTable(tabs, {tr("Demuxer"), tr("Description"), tr("Extensions")},
                                    demuxerRows),
                  tr("Containers (%1)").arg(demuxerRows.size()));
 
     QVector<QStringList> protocolRows;
     for (const QString &name : FFmpegInfo::protocols())
-        protocolRows.append({name});
+        protocolRows.append(QStringList{name});
     tabs->addTab(makeFilteredTable(tabs, {tr("Protocol")}, protocolRows),
                  tr("Protocols (%1)").arg(protocolRows.size()));
 

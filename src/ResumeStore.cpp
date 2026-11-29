@@ -186,7 +186,7 @@ bool ResumeStore::flush()
         QList<QPair<qint64, QString>> byAge;
         byAge.reserve(merged.size());
         for (auto it = merged.constBegin(); it != merged.constEnd(); ++it)
-            byAge.append({it.value().saved, it.key()});
+            byAge.append(QPair<qint64, QString>{it.value().saved, it.key()});
         std::sort(byAge.begin(), byAge.end());
         for (int i = 0; i < byAge.size() - kMaxEntries; ++i)
             merged.remove(byAge.at(i).second);
