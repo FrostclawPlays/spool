@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Spool
+GenericName=Media Player
+Comment=Play audio and video in any format FFmpeg supports
+Exec=spool %U
+Icon=spool
+StartupWMClass=Spool
+Terminal=false
+StartupNotify=true
+Categories=AudioVideo;Audio;Video;Player;
+Keywords=media;player;video;audio;music;movie;
+MimeType=video/mp4;video/x-matroska;video/webm;video/ogg;video/x-ogm+ogg;video/x-theora+ogg;video/mpeg;video/quicktime;video/x-msvideo;video/x-flv;video/mp2t;video/3gpp;video/3gpp2;video/x-m4v;video/vnd.avi;video/x-ivf;audio/mpeg;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/x-opus+ogg;audio/flac;audio/x-flac;audio/webm;audio/wav;audio/x-wav;audio/aac;audio/mp4;audio/x-m4a;audio/x-matroska;audio/x-ape;audio/x-wavpack;audio/x-tta;audio/x-aiff;audio/aiff;audio/x-speex;audio/x-musepack;application/ogg;application/x-matroska;

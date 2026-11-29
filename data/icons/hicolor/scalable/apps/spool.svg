@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b7f96"/>
+      <stop offset="1" stop-color="#0d4455"/>
+    </linearGradient>
+    <linearGradient id="reel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#d4e6ec"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#background)"/>
+  <!-- the reel: a disc with six openings around a hub -->
+  <circle cx="64" cy="64" r="44" fill="url(#reel)"/>
+  <g fill="#10566a">
+    <circle cx="64" cy="40" r="11"/>
+    <circle cx="84.8" cy="52" r="11"/>
+    <circle cx="84.8" cy="76" r="11"/>
+    <circle cx="64" cy="88" r="11"/>
+    <circle cx="43.2" cy="76" r="11"/>
+    <circle cx="43.2" cy="52" r="11"/>
+  </g>
+  <circle cx="64" cy="64" r="9" fill="#10566a"/>
+  <circle cx="64" cy="64" r="3.5" fill="#d4e6ec"/>
+  <!-- film leaving the reel -->
+  <path d="M104 92 Q112 106 96 114" fill="none" stroke="#f2b134" stroke-width="7" stroke-linecap="round"/>
+</svg>

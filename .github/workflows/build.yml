@@ -1,0 +1,73 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  shellcheck:
+    name: Shellcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the installer scripts
+        run: shellcheck -x install.sh install-*.sh scripts/installer-common.sh
+
+  build:
+    name: Build on ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 24.04 (Qt 6.4, without the Wayland extras)
+            image: ubuntu:24.04
+            setup: |
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y git build-essential cmake pkg-config qt6-base-dev libgl-dev \
+                libmpv-dev libavcodec-dev libavformat-dev libavutil-dev libva-dev desktop-file-utils \
+                qt6-base-private-dev libwayland-dev wayland-protocols
+          - name: Fedora
+            image: fedora:latest
+            setup: |
+              dnf install -y git cmake gcc-c++ pkgconf-pkg-config qt6-qtbase-devel qt6-qtbase-private-devel \
+                mpv-devel libva-devel ffmpeg-free-devel wayland-devel wayland-protocols-devel desktop-file-utils
+          - name: Arch Linux
+            image: archlinux:latest
+            setup: |
+              pacman -Syu --noconfirm base-devel git cmake qt6-base mpv ffmpeg libva wayland wayland-protocols desktop-file-utils
+          - name: openSUSE Tumbleweed
+            image: opensuse/tumbleweed:latest
+            setup: |
+              zypper --non-interactive install git cmake gcc-c++ pkgconf-pkg-config desktop-file-utils mpv-devel libva-devel \
+                qt6-base-common-devel qt6-core-devel qt6-gui-devel qt6-widgets-devel qt6-opengl-devel \
+                qt6-openglwidgets-devel qt6-dbus-devel qt6-network-devel qt6-gui-private-devel \
+                wayland-devel wayland-protocols-devel \
+                'pkgconfig(libavcodec)' 'pkgconfig(libavformat)' 'pkgconfig(libavutil)'
+    steps:
+      - name: Install dependencies
+        run: ${{ matrix.setup }}
+        shell: bash
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wall -Wextra"
+      - name: Build
+        run: cmake --build build -j"$(nproc)"
+      - name: Install into a staging directory
+        run: DESTDIR="$PWD/stage" cmake --install build
+      - name: Check the binary starts
+        run: ./build/spool --version
+
+  nix:
+    name: Build with Nix
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the package
+        run: nix build .#default --print-build-logs
+      - name: Check the binary starts
+        run: ./result/bin/spool --version

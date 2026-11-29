@@ -1,0 +1,96 @@
+name: Bug report
+description: Something in Spool or its installer does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please check [docs/TROUBLESHOOTING.md](https://github.com/FrostclawPlays/spool/blob/main/docs/TROUBLESHOOTING.md) first, and fill in as much of this form as you can.
+  - type: input
+    id: version
+    attributes:
+      label: Spool version
+      description: The output of `spool --version`, or the commit you built.
+      placeholder: Spool 1.0
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and release
+      placeholder: Fedora 44, Ubuntu 24.04, Arch Linux, openSUSE Tumbleweed, NixOS 26.05
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How was Spool installed?
+      options:
+        - Installer script (install.sh or install-*.sh)
+        - Manual CMake build
+        - Nix (flake or package.nix)
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: session
+    attributes:
+      label: Display server
+      options:
+        - Wayland
+        - X11
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Qt, libmpv, and FFmpeg versions
+      description: Run these and paste the output. Skip the mpv line if the mpv command is not installed.
+      render: shell
+      placeholder: |
+        pkg-config --modversion Qt6Core
+        mpv --version | head -1
+        ffmpeg -version | head -1
+    validations:
+      required: false
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card and driver
+      placeholder: NVIDIA RTX 3070 with driver 580.95, AMD RX 7800 XT with Mesa 25.2, Intel Arc A310 with Mesa
+    validations:
+      required: false
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Choose ...
+        3. See ...
+    validations:
+      required: false
+  - type: textarea
+    id: report
+    attributes:
+      label: Hardware decode report
+      description: For anything involving hardware decoding, paste the output of `spool --hw-report`.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: log
+    attributes:
+      label: Terminal output and file details
+      description: Output of `SPOOL_MPV_LOG=v spool file.mkv` for a playback problem, the installer's output for an installer failure, and the file's details from `ffprobe -hide_banner file`.
+      render: text
+    validations:
+      required: false

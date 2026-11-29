@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <!-- Used for the window icon until Spool is installed, when the icon theme has none. -->
+        <file alias="icons/spool.png">icons/hicolor/256x256/apps/spool.png</file>
+    </qresource>
+</RCC>
