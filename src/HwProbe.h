@@ -37,8 +37,9 @@ struct Report {
     QVector<Row> rows;
 };
 
-// mpvHwdec maps an mpv hwdec value ("nvdec", "vaapi", "qsv", "vdpau") to
-// whether the embedded libmpv accepts it. Pass an empty map to skip that layer.
+// mpvHwdec maps an mpv hwdec value to whether the embedded libmpv accepts it:
+// "nvdec", "vaapi", "qsv", and "vdpau" on Linux, "nvdec", "qsv", "d3d11va", and
+// "d3d11va-copy" on Windows. Pass an empty map to skip that layer.
 Report run(const QMap<QString, bool> &mpvHwdec);
 
 QString stateLabel(State state);

@@ -12,6 +12,8 @@ How to use Spool: the command line, the keyboard, and each group of controls. Fo
 
 `spool --hw-report` prints the hardware decode report, and `spool --version` prints the version.
 
+On Windows, start these from Command Prompt or PowerShell with `spool.com` in place of `spool`, for example `spool.com --hw-report`. `spool.exe` is a window program, and a terminal does not wait for it or show its text. Opening a file works with either one, and so does the Start menu, the Open with menu in the file manager, and a double-click once Spool is the default player for that type. The installer does not put the program folder on the `PATH`. Add `C:\Program Files\Spool` to it if you want to type `spool` in a terminal.
+
 ## Keyboard shortcuts
 
 | Key | Action |
@@ -167,6 +169,8 @@ Turn it on with Playback > Shuffle, Ctrl+H, `spool --shuffle`, or the MPRIS Shuf
 - Spool uses mpv's own `playlist-shuffle`, `playlist-unshuffle`, and `playlist-move` commands and its `shuffle` option. The option is what shuffles folders and playlist files on loading and shuffles again on a repeat wrap-around.
 
 ## Environment variables
+
+On Windows, set one for a single run in Command Prompt with `set SPOOL_MPV_LOG=v` and then `spool.com video.mkv`, or in PowerShell with `$env:SPOOL_MPV_LOG = "v"`. To keep one, use Settings > System > About > Advanced system settings > Environment Variables. The variables that name Linux services (`SPOOL_NO_MPRIS`, `SPOOL_NO_WAYLAND`) have no effect there, and the `vaapi-device` example below applies to Linux.
 
 | Variable | Effect |
 | --- | --- |

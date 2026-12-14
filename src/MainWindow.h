@@ -16,6 +16,7 @@
 #include <functional>
 
 class IdleInhibitor;
+class MediaKeys;
 class MprisService;
 class MpvWidget;
 class PlaylistView;
@@ -239,7 +240,11 @@ private:
     int m_sampleRate = 0;              // of the audio being played, 0 until known
     quint64 m_equalizerCommandId = 0;  // the pending "af add", to report a failure
 
+#ifdef Q_OS_WIN
+    MediaKeys *m_mediaKeys = nullptr; // holds the keyboard's media keys while a file is open
+#else
     MprisService *m_mpris = nullptr; // null until started, and when there is no session bus
+#endif
     QString m_loopFile = QStringLiteral("no");     // mpv's loop-file and loop-playlist
     QString m_loopPlaylist = QStringLiteral("no");
     IdleInhibitor *m_inhibitor = nullptr;

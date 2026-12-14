@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
-project(Spool VERSION 1.0 LANGUAGES CXX)
+project(Spool VERSION 1.1 LANGUAGES CXX)
+if(WIN32)
+    enable_language(RC)
+    enable_language(C)
+endif()
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,13 +13,22 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(GNUInstallDirs)
 
-find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets OpenGLWidgets DBus Network)
+# Linux talks to the desktop over D-Bus (MPRIS, screen saver inhibition). Windows has
+# its own APIs for both, so Qt's D-Bus module is only needed elsewhere.
+set(SPOOL_QT_COMPONENTS Widgets OpenGLWidgets Network)
+if(NOT WIN32)
+    list(APPEND SPOOL_QT_COMPONENTS DBus)
+endif()
+find_package(Qt6 6.4 REQUIRED COMPONENTS ${SPOOL_QT_COMPONENTS})
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavformat libavutil)
 # libva is optional. With it, the hardware check lists the decode profiles of
-# each GPU's VA-API driver (AMD UVD and VCN, Intel Quick Sync).
-pkg_check_modules(LIBVA IMPORTED_TARGET libva libva-drm)
+# each GPU's VA-API driver (AMD UVD and VCN, Intel Quick Sync). Windows has no
+# VA-API: the hardware check asks Direct3D 11 instead.
+if(NOT WIN32)
+    pkg_check_modules(LIBVA IMPORTED_TARGET libva libva-drm)
+endif()
 
 # Wayland support is optional: idle inhibition through the compositor's own protocol,
 # for compositors with no D-Bus screen saver service, and activating the window with
@@ -24,7 +37,7 @@ pkg_check_modules(LIBVA IMPORTED_TARGET libva libva-drm)
 # files of wayland-protocols. Without any of these Spool builds without it.
 option(SPOOL_WAYLAND "Build Wayland idle inhibition and window activation when the build requirements are found" ON)
 set(SPOOL_WAYLAND_ENABLED OFF)
-if(SPOOL_WAYLAND)
+if(SPOOL_WAYLAND AND NOT WIN32)
     set(_wayland_missing "")
     if(Qt6_VERSION VERSION_LESS 6.5)
         list(APPEND _wayland_missing "Qt 6.5 or newer (found ${Qt6_VERSION})")
@@ -81,16 +94,11 @@ endif()
 
 add_executable(spool
     src/main.cpp
-    src/CoverArt.cpp
-    src/CoverArt.h
     src/HwReport.cpp
     src/HwReport.h
     src/MainWindow.cpp
     src/MainWindow.h
-    src/IdleInhibitor.cpp
     src/IdleInhibitor.h
-    src/MprisService.cpp
-    src/MprisService.h
     src/SingleInstance.cpp
     src/SingleInstance.h
     src/WaylandBridge.cpp
@@ -113,23 +121,67 @@ add_executable(spool
     src/VideoSettingsDialog.h
     src/FFmpegInfo.cpp
     src/FFmpegInfo.h
-    src/HwProbe.cpp
     src/HwProbe.h
+    src/HwProbeShared.cpp
+    src/HwProbeShared.h
     src/CodecDialog.cpp
     src/CodecDialog.h
     data/spool.qrc
 )
+
+if(WIN32)
+    target_sources(spool PRIVATE
+        src/IdleInhibitorWin.cpp
+        src/HwProbeWin.cpp
+        src/MediaKeys.cpp
+        src/MediaKeys.h
+    )
+    # The program icon and the version shown in the file's properties.
+    set(SPOOL_ICON_FILE "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/spool.ico")
+    set(SPOOL_MANIFEST_FILE "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/spool.manifest")
+    set(SPOOL_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
+    set(SPOOL_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
+    if(PROJECT_VERSION_PATCH)
+        set(SPOOL_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
+    else()
+        set(SPOOL_VERSION_PATCH 0)
+    endif()
+    configure_file(packaging/windows/spool.rc.in "${CMAKE_CURRENT_BINARY_DIR}/spool.rc" @ONLY)
+    target_sources(spool PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/spool.rc")
+    # A window program, so double-clicking it opens no console.
+    set_target_properties(spool PROPERTIES WIN32_EXECUTABLE ON)
+
+    # spool.com starts spool.exe in the console that ran it and waits, which a shell
+    # does not do for a window program. See the file for the details.
+    add_executable(spool_console packaging/windows/console.c)
+    set_target_properties(spool_console PROPERTIES OUTPUT_NAME spool SUFFIX ".com")
+else()
+    target_sources(spool PRIVATE
+        src/CoverArt.cpp
+        src/CoverArt.h
+        src/HwProbe.cpp
+        src/IdleInhibitor.cpp
+        src/MprisService.cpp
+        src/MprisService.h
+    )
+endif()
 
 target_compile_definitions(spool PRIVATE SPOOL_VERSION="${PROJECT_VERSION}")
 target_compile_options(spool PRIVATE -Wall -Wextra)
 target_link_libraries(spool PRIVATE
     Qt6::Widgets
     Qt6::OpenGLWidgets
-    Qt6::DBus
     Qt6::Network
     PkgConfig::MPV
     PkgConfig::FFMPEG
 )
+if(WIN32)
+    # d3d11, dxgi, and dxguid for the hardware check, shell32 and user32 for the
+    # taskbar identity, the media keys, and the console of --version and --hw-report.
+    target_link_libraries(spool PRIVATE d3d11 dxgi dxguid shell32 user32)
+else()
+    target_link_libraries(spool PRIVATE Qt6::DBus)
+endif()
 
 if(SPOOL_WAYLAND_ENABLED)
     # The two protocols come from wayland-protocols as XML. wayland-scanner turns
@@ -157,16 +209,26 @@ if(SPOOL_WAYLAND_ENABLED)
     target_compile_definitions(spool PRIVATE SPOOL_HAS_WAYLAND=1)
 endif()
 
-if(LIBVA_FOUND)
-    target_link_libraries(spool PRIVATE PkgConfig::LIBVA)
-    target_compile_definitions(spool PRIVATE SPOOL_HAVE_LIBVA=1)
-else()
-    message(WARNING "libva not found: the hardware check cannot list VA-API decode profiles")
+if(NOT WIN32)
+    if(LIBVA_FOUND)
+        target_link_libraries(spool PRIVATE PkgConfig::LIBVA)
+        target_compile_definitions(spool PRIVATE SPOOL_HAVE_LIBVA=1)
+    else()
+        message(WARNING "libva not found: the hardware check cannot list VA-API decode profiles")
+    endif()
 endif()
 
-install(TARGETS spool RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES data/spool.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(FILES data/icons/hicolor/scalable/apps/spool.svg
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
-install(FILES data/icons/hicolor/256x256/apps/spool.png
-        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)
+if(WIN32)
+    # One flat folder: packaging/windows/build-windows.sh adds the Qt, libmpv, and FFmpeg
+    # libraries beside the program, and the installer and the zip both pack that folder.
+    install(TARGETS spool spool_console RUNTIME DESTINATION .)
+    install(FILES LICENSE DESTINATION . RENAME LICENSE.txt)
+    install(FILES packaging/windows/NOTICE.txt DESTINATION .)
+else()
+    install(TARGETS spool RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES data/spool.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES data/icons/hicolor/scalable/apps/spool.svg
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+    install(FILES data/icons/hicolor/256x256/apps/spool.png
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps)
+endif()

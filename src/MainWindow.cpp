@@ -2,9 +2,13 @@
 
 #include "CodecDialog.h"
 #include "FFmpegInfo.h"
-#include "MprisService.h"
 #include "IdleInhibitor.h"
 #include "WaylandBridge.h"
+#ifdef Q_OS_WIN
+#include "MediaKeys.h"
+#else
+#include "MprisService.h"
+#endif
 #include "MpvWidget.h"
 #include "PlaylistFile.h"
 #include "PlaylistMoves.h"
@@ -46,6 +50,7 @@
 #include <QSlider>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -54,6 +59,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 #ifndef SPOOL_VERSION
 #define SPOOL_VERSION "dev"
@@ -104,9 +110,37 @@ QKeySequence ks(const char *text)
     return QKeySequence(QString::fromLatin1(text));
 }
 
+// Icon themes exist on most Linux desktops and nowhere else. Where the theme has
+// no icon of the name, Qt's own media icons stand in, which is the case on Windows.
+QIcon themeOrStyleIcon(const char *themeName)
+{
+    QIcon icon = QIcon::fromTheme(QString::fromLatin1(themeName));
+    if (!icon.isNull())
+        return icon;
+
+    struct Entry {
+        const char *name;
+        QStyle::StandardPixmap pixmap;
+    };
+    static const Entry entries[] = {
+        {"media-playback-start", QStyle::SP_MediaPlay},
+        {"media-playback-pause", QStyle::SP_MediaPause},
+        {"media-playback-stop", QStyle::SP_MediaStop},
+        {"media-skip-forward", QStyle::SP_MediaSkipForward},
+        {"media-skip-backward", QStyle::SP_MediaSkipBackward},
+        {"audio-volume-high", QStyle::SP_MediaVolume},
+        {"audio-volume-muted", QStyle::SP_MediaVolumeMuted},
+    };
+    for (const Entry &entry : entries) {
+        if (std::strcmp(entry.name, themeName) == 0)
+            return QApplication::style()->standardIcon(entry.pixmap);
+    }
+    return {};
+}
+
 void applyIcon(QToolButton *button, const char *themeName, const QString &fallbackText)
 {
-    const QIcon icon = QIcon::fromTheme(QString::fromLatin1(themeName));
+    const QIcon icon = themeOrStyleIcon(themeName);
     if (icon.isNull()) {
         button->setIcon(QIcon());
         button->setText(fallbackText);
@@ -520,9 +554,10 @@ void MainWindow::buildMenus()
     m_resumeAction->setChecked(true);
     createAction(playbackMenu, tr("Forget Saved Pos&itions..."), {}, [this] { forgetSavedPositions(); });
 
-    // Media keys. A desktop that handles them itself sends them to the player over
-    // MPRIS and the window never sees them. These are for desktops that pass the
-    // keys on to the focused window.
+    // Media keys. A Linux desktop that handles them itself sends them to the player
+    // over MPRIS and the window never sees them. These are for desktops that pass the
+    // keys on to the focused window. On Windows they cover the keys while the window
+    // has the focus; MediaKeys takes them for the whole session while a file is open.
     const auto mediaKey = [this](Qt::Key key, const std::function<void()> &handler) {
         auto *action = new QAction(this);
         action->setShortcut(QKeySequence(key));
@@ -586,6 +621,20 @@ void MainWindow::buildMenus()
         const char *label;
         const char *value;
     };
+#ifdef Q_OS_WIN
+    static const HwdecChoice hwdecChoices[] = {
+        {"Automatic (safe)", "auto-safe"},
+        {"NVIDIA NVDEC", "nvdec"},
+        {"NVIDIA NVDEC (copy-back)", "nvdec-copy"},
+        {"Direct3D 11 (AMD UVD and VCN, Intel, NVIDIA)", "d3d11va"},
+        {"Direct3D 11 (copy-back)", "d3d11va-copy"},
+        {"DXVA2", "dxva2"},
+        {"DXVA2 (copy-back)", "dxva2-copy"},
+        {"Intel Quick Sync (QSV)", "qsv"},
+        {"Intel Quick Sync (copy-back)", "qsv-copy"},
+        {"Off (software decoding)", "no"},
+    };
+#else
     static const HwdecChoice hwdecChoices[] = {
         {"Automatic (safe)", "auto-safe"},
         {"NVIDIA NVDEC", "nvdec"},
@@ -597,6 +646,7 @@ void MainWindow::buildMenus()
         {"VDPAU", "vdpau"},
         {"Off (software decoding)", "no"},
     };
+#endif
     for (const HwdecChoice &choice : hwdecChoices) {
         const QString value = QString::fromLatin1(choice.value);
         QAction *action = hwdecMenu->addAction(QString::fromUtf8(choice.label));
@@ -722,12 +772,22 @@ void MainWindow::connectPlayer()
     m_video->observe(QStringLiteral("audio-params/samplerate"), Format::Int);
 
     m_inhibitor = new IdleInhibitor(this);
+#ifndef Q_OS_WIN
     m_inhibitor->setWaylandBridge(WaylandBridge::instance());
+#endif
     connect(m_inhibitor, &IdleInhibitor::unavailable, this, [this] {
         statusBar()->showMessage(
-            tr("No screen saver service found, so the screen may turn off during video."), 15000);
+            tr("The system did not accept the request to keep the screen on, so the screen may turn off during video."),
+            15000);
     });
 
+#ifdef Q_OS_WIN
+    m_mediaKeys = new MediaKeys(this);
+    connect(m_mediaKeys, &MediaKeys::playPause, this, [this] { m_video->command({"cycle", "pause"}); });
+    connect(m_mediaKeys, &MediaKeys::stop, this, [this] { m_video->command({"stop"}); });
+    connect(m_mediaKeys, &MediaKeys::next, this, [this] { m_video->command({"playlist-next"}); });
+    connect(m_mediaKeys, &MediaKeys::previous, this, [this] { m_video->command({"playlist-prev"}); });
+#else
     // Without a session bus there is no MPRIS, and Spool works the same without it.
     auto *mpris = new MprisService(m_video, this, this);
     if (mpris->start()) {
@@ -741,6 +801,7 @@ void MainWindow::connectPlayer()
     } else {
         delete mpris;
     }
+#endif
 }
 
 void MainWindow::onPropertyChanged(const QString &name, const QVariant &value)
@@ -779,6 +840,11 @@ void MainWindow::onPropertyChanged(const QString &name, const QVariant &value)
         updatePlayButton();
         updateInfoLabel();
         updateInhibition();
+#ifdef Q_OS_WIN
+        // An idle player has no use for the media keys, and another player may.
+        if (m_mediaKeys)
+            m_mediaKeys->setActive(!m_idle);
+#endif
     } else if (name == QLatin1String("volume")) {
         if (value.isValid()) {
             const QSignalBlocker blocker(m_volume);
@@ -1825,8 +1891,10 @@ void MainWindow::setShuffle(bool on)
         m_shuffleClean = false;
         notify(tr("Shuffle off"));
     }
+#ifndef Q_OS_WIN
     if (m_mpris)
         m_mpris->setShuffleState(on);
+#endif
 }
 
 // Shuffles every entry and puts the one that is playing first, so the rest of the
@@ -2270,7 +2338,7 @@ void MainWindow::showCodecDialog(bool hardwareTab)
 void MainWindow::showAbout()
 {
     QMessageBox::about(this, tr("About Spool"),
-                       tr("<b>Spool %1</b><br>A native Linux media player built on Qt 6 and libmpv.<br><br>%2")
+                       tr("<b>Spool %1</b><br>A native media player built on Qt 6 and libmpv.<br><br>%2")
                            .arg(QStringLiteral(SPOOL_VERSION), FFmpegInfo::versionSummary()));
 }
 

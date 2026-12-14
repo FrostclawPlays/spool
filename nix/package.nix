@@ -33,7 +33,7 @@ in
 
 stdenv.mkDerivation {
   pname = "spool";
-  version = "1.0";
+  version = "1.1";
 
   src = lib.fileset.toSource {
     root = ../.;

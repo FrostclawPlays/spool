@@ -86,6 +86,28 @@ Run `env | grep ACTIVATION` from the launcher, for example in a script it starts
 
 Look for `spool-*.sock` in `$XDG_RUNTIME_DIR`. The running copy may have been started with `--new-instance`, or under another `DISPLAY` or `WAYLAND_DISPLAY`. A launcher that adds a `DISPLAY` for Xwayland when the first copy was started without one counts as another display too. A note on the terminal says when the socket could not be made or the running copy did not answer.
 
+## Windows
+
+**"Windows protected your PC" when running the installer.** The installer and `spool.exe` are not code-signed, so SmartScreen has no reputation for them. Choose More info, then Run anyway. If your organization blocks unsigned programs, the portable zip may be blocked as well, and building Spool from source or asking the administrator are the options.
+
+**Antivirus quarantines a file.** A few antivirus programs flag unsigned programs and the media libraries in them. Check that the file comes from the repository's Releases page, add an exclusion for the Spool folder, and report a false positive to the antivirus vendor.
+
+**Nothing prints when I run `spool.exe --version` in Command Prompt or PowerShell.** `spool.exe` is a window program. Command Prompt does not wait for it, and the text can show up after the prompt returns or not at all in some terminals. Run `spool.com --version` or `spool.com --hw-report` instead. It waits, and it returns Spool's exit code.
+
+**The installer says Spool needs 64-bit Windows 10 or Windows 11.** Spool has no 32-bit and no ARM64 build. On a Windows 11 ARM machine, the x64 build might run through Windows' emulation, but that is untested.
+
+**Spool is not the default player.** Windows 10 and 11 do not let an installer change it. Open Settings > Apps > Default apps, choose Spool, and set the file types you want, or right-click a file, choose Open with > Choose another app, pick Spool, and choose Always. Spool appears in these lists only when the installer registered its file types. The silent install does that for every type, and the portable zip does not.
+
+**The media keys control another program.** Windows gives each media key to one program, the first one that registers it. Close the other player or browser tab, then open a file in Spool. See [Desktop integration](DESKTOP-INTEGRATION.md#windows).
+
+**The window opens black, or the console says it could not create the mpv OpenGL render context.** Spool needs OpenGL 3.3 or newer from the graphics driver. Virtual machines, remote desktop sessions, and Windows' Basic Display driver often do not provide it. Install the graphics driver from your GPU maker, and on a virtual machine, enable 3D acceleration. Run `spool.com --hw-report` to see which GPUs Spool found.
+
+**Hardware decoding falls back to software.** Check that the graphics driver is current, then run `spool.com --hw-report` and read the section for your GPU. A Missing line names what failed. Switching between Direct3D 11 and DXVA2 in Playback > Hardware Decoder helps on some older GPUs and drivers. Machines with two GPUs can decode on one and render on the other, which needs a copy-back variant. See [Windows](HARDWARE-DECODE.md#windows).
+
+**A video plays but the screen still turns off.** The setting Playback > Keep Screen Awake During Video has to be on, and a video track has to be playing. A group policy or a power plan can override what a program asks for. The status bar tells you when Windows refused the request.
+
+**Settings and playlists.** Settings are in the registry under `HKEY_CURRENT_USER\Software\Spool`. Playlists and resume positions are in `%LOCALAPPDATA%\spool`. Deleting both resets Spool.
+
 ## Known limitations
 
 - Hardware-decoded screenshots with NVDEC use Spool's renderer capture, because mpv's own screenshot command cannot convert frames that stay in GPU memory.
@@ -96,3 +118,5 @@ Look for `spool-*.sock` in `$XDG_RUNTIME_DIR`. The running copy may have been st
 - X11's `DESKTOP_STARTUP_ID` is not handled. Wayland activation tokens are.
 - The Wayland idle inhibition and activation code uses Qt's private headers, so a Qt update can need a rebuild of Spool.
 - Idle inhibition does not cover X11 sessions that have only `xscreensaver` or `xset` and no desktop service.
+- Windows: unsigned binaries, so SmartScreen can warn on the first run. There is no Windows ARM64 build, and no integration with the Windows media overlay (System Media Transport Controls).
+- Windows: settings are stored in the registry under `HKEY_CURRENT_USER\Software\Spool`, so the portable zip does not keep them next to the program.

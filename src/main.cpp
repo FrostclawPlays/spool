@@ -14,8 +14,13 @@
 
 #include <clocale>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 #ifndef SPOOL_VERSION
 #define SPOOL_VERSION "dev"
@@ -26,7 +31,7 @@ namespace {
 void setupParser(QCommandLineParser &parser)
 {
     parser.setApplicationDescription(
-        QStringLiteral("Native Linux media player built on Qt 6 and libmpv."));
+        QStringLiteral("Native media player built on Qt 6 and libmpv."));
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOption(QCommandLineOption(
@@ -59,8 +64,46 @@ bool isConsoleOnlyRequest(int argc, char *argv[])
     return false;
 }
 
+#ifdef Q_OS_WIN
+// Spool is a window program, so Windows gives it no console. Started from a console
+// without redirection, it has no standard output at all. This attaches to that
+// console so that the text of --help, --version, and --hw-report shows there. The
+// spool.com next to spool.exe does the same job without this, and waits for the
+// text, which the shell does not do for a window program. Output that goes to a file
+// or a pipe already has its handle and is left alone. The console's code page is set
+// to UTF-8 for the text and put back when the program ends.
+UINT g_savedCodePage = 0;
+
+void restoreConsoleCodePage()
+{
+    std::fflush(stdout);
+    std::fflush(stderr);
+    if (g_savedCodePage)
+        SetConsoleOutputCP(g_savedCodePage);
+}
+
+void attachParentConsole()
+{
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (out && out != INVALID_HANDLE_VALUE)
+        return;
+    if (!AttachConsole(ATTACH_PARENT_PROCESS))
+        return;
+    std::freopen("CONOUT$", "w", stdout);
+    std::freopen("CONOUT$", "w", stderr);
+    g_savedCodePage = GetConsoleOutputCP();
+    SetConsoleOutputCP(CP_UTF8);
+    // QCommandLineParser ends the program with exit() after --help and --version, so
+    // the code page is put back from here and not from a destructor.
+    std::atexit(restoreConsoleCodePage);
+}
+#endif
+
 int runConsoleOnly(int argc, char *argv[])
 {
+#ifdef Q_OS_WIN
+    attachParentConsole();
+#endif
     QCoreApplication core(argc, argv);
     std::setlocale(LC_NUMERIC, "C");
     QCoreApplication::setApplicationName(QStringLiteral("Spool"));
@@ -89,8 +132,14 @@ int main(int argc, char *argv[])
     // window and removes it.
     const QString launcherToken = QString::fromUtf8(qgetenv("XDG_ACTIVATION_TOKEN"));
 
+#ifdef Q_OS_WIN
+    // The graphics driver's own OpenGL. Qt's other choices on Windows are layers
+    // that mpv's hardware decoding cannot share frames with.
+    QCoreApplication::setAttribute(Qt::AA_UseDesktopOpenGL);
+#endif
+
     // libmpv renders through OpenGL. A 3.3 core profile is available on every
-    // current Mesa and NVIDIA driver and is what mpv's renderer prefers.
+    // current Mesa, NVIDIA, AMD, and Intel driver and is what mpv's renderer prefers.
     QSurfaceFormat format;
     format.setRenderableType(QSurfaceFormat::OpenGL);
     format.setProfile(QSurfaceFormat::CoreProfile);

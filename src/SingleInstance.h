@@ -8,9 +8,9 @@ class QLocalServer;
 class QLocalSocket;
 
 // Lets one copy of Spool serve every launch. The first copy listens on a local
-// socket in the user's runtime directory. A later launch finds that socket, sends
-// it the files from its command line, and exits, so the files play in the window
-// that is already open.
+// socket in the user's runtime directory (on Windows, a named pipe). A later launch
+// finds that socket, sends it the files from its command line, and exits, so the
+// files play in the window that is already open.
 //
 // A local socket does not need the D-Bus session bus, so it also works on a bare
 // console and in containers, and it does not depend on MPRIS being on.
@@ -52,6 +52,7 @@ signals:
 private:
     explicit SingleInstance(QObject *parent);
     static QString socketPath();
+    static QString lockPath(const QString &socket);
     static bool forward(const QString &path, const Request &request);
     void onConnection();
     void serve(QLocalSocket *socket);

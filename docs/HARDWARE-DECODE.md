@@ -1,6 +1,6 @@
 # Hardware video decode
 
-Spool decodes video on the GPU through libmpv and FFmpeg when the machine supports it. This page lists what each GPU vendor needs, how to check that the pieces are in place, and what to do on a machine with more than one GPU.
+Spool decodes video on the GPU through libmpv and FFmpeg when the machine supports it. This page lists what each GPU vendor needs, how to check that the pieces are in place, and what to do on a machine with more than one GPU. The tables and the Packages by distribution section describe Linux. [Windows](#windows) has its own section.
 
 ## Supported decoders
 
@@ -10,6 +10,8 @@ Spool decodes video on the GPU through libmpv and FFmpeg when the machine suppor
 | AMD, GCN generations up to Vega | UVD | Playback > Hardware Decoder > VA-API |
 | AMD, Raven and newer APUs and RDNA | VCN | Playback > Hardware Decoder > VA-API |
 | Intel | Quick Sync | Playback > Hardware Decoder > Intel Quick Sync, or VA-API |
+
+On Windows, the same table reads: NVIDIA through NVDEC or Direct3D 11, AMD (UVD and VCN) and Intel through Direct3D 11, and Intel also through native Quick Sync. See [Windows](#windows).
 
 VDPAU and a copy-back variant of each decoder are also in the menu. Copy-back decodes on the GPU and copies the frames to system memory, which is slower and works across GPUs.
 
@@ -74,7 +76,41 @@ The report decides UVD versus VCN from the codename in the Mesa VA-API driver st
 
 `vainfo` (package `vainfo` on Debian and Ubuntu, `libva-utils` on Fedora, Arch, and openSUSE, and in nixpkgs) lists the VA-API profiles a GPU offers, independent of Spool. If it prints an error about the driver, install the VA-API driver for your GPU from the tables above. `LIBVA_DRIVER_NAME=radeonsi` (AMD) or `LIBVA_DRIVER_NAME=iHD` (Intel) forces a driver when the automatic choice is wrong.
 
+## Windows
+
+On Windows, the graphics driver from your GPU maker (or the one Windows Update installs) includes the decoder. Nothing else needs installing, and the Spool package carries FFmpeg and libmpv with the matching decode support.
+
+| Menu entry (Playback > Hardware Decoder) | Meaning |
+| --- | --- |
+| Automatic (safe) | Lets mpv pick a decoder that is safe to use and falls back to software. |
+| NVIDIA NVDEC, and its copy-back variant | Decodes on an NVIDIA GPU through `nvcuda.dll` and `nvcuvid.dll`, which come with NVIDIA's driver. |
+| Direct3D 11, and its copy-back variant | Decodes through D3D11VA on any GPU whose driver offers it. This is the path for AMD UVD and VCN, and it works on NVIDIA and Intel too. |
+| DXVA2, and its copy-back variant | The older Direct3D 9 interface to the same hardware. Use it when Direct3D 11 gives trouble on an old GPU or driver. |
+| Intel Quick Sync, and its copy-back variant | Native QSV through FFmpeg. It needs the Intel graphics driver and a GPU that the oneVPL runtime supports. Direct3D 11 reaches the same media engine on older Intel GPUs. |
+| Software | No hardware decoding. |
+
+Copy-back variants decode on the GPU and copy the frames to system memory, which is slower and works across GPUs, as on Linux.
+
+### Windows report
+
+`spool.com --hw-report` (or Help > Hardware Decode Check) has three technology sections:
+
+- **NVIDIA NVDEC.** Tests the FFmpeg build, libmpv, `nvcuda.dll`, `nvcuvid.dll`, and opens a CUDA device.
+- **Intel Quick Sync Video.** Tests native QSV, and separately the Direct3D 11 path on each Intel GPU. Either one passing gives Verified.
+- **AMD UVD and VCN (Direct3D 11).** Tests the Direct3D 11 stack and asks each AMD GPU for its decode profiles through `ID3D11VideoDevice`.
+
+The GPU list comes from DXGI. Software adapters, such as Microsoft's Basic Render Driver, are skipped. Each GPU row lists the codecs its driver offers: H.264, HEVC, VP9, AV1, VP8, MPEG-2, and VC-1 where present. Verified, Not verified, and Missing mean what they mean on Linux. A decoded frame is not part of the check.
+
+Windows does not tell programs whether an AMD GPU decodes with UVD or VCN, so the report does not either. The driver picks the engine. A row says so. To confirm what is in use, play a file with a decoder selected and read `hwdec:` in the status bar.
+
+On a machine with more than one GPU, Windows picks the GPU that renders the window. To decode on the other GPU, choose a copy-back variant, or set the window to the GPU you want in Settings > System > Display > Graphics.
+
+Virtual machines and remote desktop sessions usually lack GPU decode. The report then shows a software adapter or no GPU, and playback falls back to software.
+
 ## Machines with more than one GPU
+
+This section describes Linux. See [Windows](#windows-report) for Windows.
+
 
 Direct NVDEC, VA-API, and QSV output needs the video surface to live on the GPU that decodes. When Spool renders on one GPU and you want another GPU's decoder, choose the copy-back variant, which decodes on the chosen GPU and copies frames to system memory. To pick a specific VA-API device, set `SPOOL_MPV_OPTIONS="vaapi-device=/dev/dri/renderD129"` and look in `/dev/dri/by-path` to see which render node belongs to which GPU.
 

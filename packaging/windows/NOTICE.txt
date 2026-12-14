@@ -1,0 +1,29 @@
+Spool for Windows: licenses and sources
+=======================================
+
+Spool is free software, licensed under the GNU General Public License, version 3
+or later. The license text is in LICENSE.txt, and the source code is at
+https://github.com/FrostclawPlays/spool
+
+This folder also holds the libraries Spool needs. They come from the MSYS2 project
+(https://www.msys2.org), which builds them for Windows. Each keeps its own license:
+
+  Qt 6 (Core, Gui, Widgets, OpenGL, Network, Svg)   LGPL 3.0 (Qt is also GPL 2.0 and 3.0)
+  libmpv                                            GPL 2.0 or later (the build used here)
+  FFmpeg (avcodec, avformat, avutil, and others)    GPL 2.0 or later (the build used here)
+  x264, x265, and the other codec and filter
+  libraries that FFmpeg and libmpv load             GPL, LGPL, BSD, MIT, and similar
+  The GCC and MinGW-w64 runtime libraries           GPL 3.0 with the GCC Runtime Library Exception
+
+COMPONENTS.txt lists every library in this folder with the MSYS2 package it came
+from and that package's version. The sources of each package, and the build recipe
+that produced it, are published by MSYS2:
+
+  Package recipes:   https://github.com/msys2/MINGW-packages
+  Source archives:   https://repo.msys2.org/mingw/sources/
+
+The Qt libraries are used as shared libraries (DLL files), so you can replace them
+with your own build of the same Qt version.
+
+Spool contains no code from Microsoft. It uses the Windows programming interfaces
+that every Windows installation provides.

@@ -10,8 +10,14 @@ class QDBusServiceWatcher;
 class QTimer;
 
 // Keeps the screen saver, screen blanking, and automatic locking off while it is
-// asked to, by sending an inhibit request to the desktop over the D-Bus session
-// bus. Two services are tried in turn, because desktops differ:
+// asked to.
+//
+// Windows: SetThreadExecutionState tells the system that the display and the
+// system are in use. Windows drops the request when the program ends, so a crash
+// does not leave the screen awake for good (IdleInhibitorWin.cpp).
+//
+// Linux: an inhibit request goes to the desktop over the D-Bus session bus. Two
+// services are tried in turn, because desktops differ:
 //
 //   org.freedesktop.ScreenSaver  (KDE Plasma, Xfce, Cinnamon, MATE, LXQt, and others)
 //   org.gnome.SessionManager     (GNOME)
@@ -40,16 +46,25 @@ public:
     // or a change of file does not release it and take it again.
     void setActive(bool active);
 
+#ifndef Q_OS_WIN
     // The compositor's own protocol, used when D-Bus has no service for the request.
     // The bridge must outlive this object, or be deleted first.
     void setWaylandBridge(WaylandBridge *bridge) { m_wayland = bridge; }
+#endif
 
 signals:
-    // No D-Bus service accepted the request and the compositor has no protocol for
-    // it either. Sent once.
+    // The system refused the request. On Linux: no D-Bus service accepted it and the
+    // compositor has no protocol for it either. Sent once.
     void unavailable();
 
 private:
+#ifdef Q_OS_WIN
+    void release();
+
+    QTimer *m_releaseTimer = nullptr;
+    bool m_held = false;
+    bool m_reportedUnavailable = false;
+#else
     enum class State { Idle, Requesting, Held };
 
     void request(int backend);
@@ -67,4 +82,5 @@ private:
     int m_backend = -1;          // the service in use or being tried, or the compositor's protocol
     QPointer<WaylandBridge> m_wayland;
     unsigned m_cookie = 0;
+#endif
 };

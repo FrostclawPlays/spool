@@ -8,7 +8,9 @@
 #include <QOpenGLFramebufferObject>
 #include <QOpenGLFunctions>
 #include <QWheelEvent>
+#ifndef Q_OS_WIN
 #include <QtGui/qguiapplication_platform.h>
+#endif
 
 #include <mpv/client.h>
 #include <mpv/render_gl.h>
@@ -263,8 +265,10 @@ void MpvWidget::initializeGL()
     params.push_back({MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)});
     params.push_back({MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &glInit});
 
+#ifndef Q_OS_WIN
     // Handing mpv the native display lets it share hardware-decoded frames
     // with the GL context (VA-API on Wayland and X11) without a CPU copy.
+    // Windows needs no display handle: mpv finds the GL context of the thread.
     void *waylandDisplay = nullptr;
     void *x11Display = nullptr;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
@@ -279,6 +283,7 @@ void MpvWidget::initializeGL()
         params.push_back({MPV_RENDER_PARAM_WL_DISPLAY, waylandDisplay});
     else if (x11Display)
         params.push_back({MPV_RENDER_PARAM_X11_DISPLAY, x11Display});
+#endif
 
     params.push_back({MPV_RENDER_PARAM_INVALID, nullptr});
 

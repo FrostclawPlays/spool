@@ -1,6 +1,6 @@
 # Desktop integration
 
-How Spool works with the desktop around it: the screen saver, the single window, Wayland launcher tokens, MPRIS and the media keys, and the desktop entry.
+How Spool works with the desktop around it: the screen saver, the single window, Wayland launcher tokens, MPRIS and the media keys, and the desktop entry. The sections describe Linux. [Windows](#windows) lists what Spool does there in each area.
 
 ## Screen saver and idle inhibition
 
@@ -39,6 +39,8 @@ A launcher that starts a program on Wayland puts a token for the compositor into
 
 ## MPRIS, media keys, and the desktop entry
 
+This section describes Linux. Windows has no MPRIS, and its media keys are described under [Windows](#windows).
+
 MPRIS is the D-Bus interface that Linux desktops use to control media players. Spool claims the name `org.mpris.MediaPlayer2.spool` on the session bus. GNOME, KDE Plasma, and most other desktops route the media keys, the lock screen and shell media widgets, and tools such as `playerctl` to a player through that interface, so Spool needs no key-grabbing code of its own for those.
 
 **What other programs can do**
@@ -62,3 +64,22 @@ MPRIS is the D-Bus interface that Linux desktops use to control media players. S
 **Turning it off.** `SPOOL_NO_MPRIS=1` keeps the service off the bus. Without a session bus, which is the case on a bare console or in some containers, Spool starts normally and prints no warning.
 
 Spool cannot be started by a D-Bus call, because its desktop entry has no D-Bus activation. That would need a desktop file name written as a D-Bus name, such as `org.example.Spool.desktop`, which would change the file names, the icon name, and the MPRIS `DesktopEntry` as well.
+
+## Windows
+
+The same four areas exist on Windows with different mechanisms. The Linux sections above do not apply there.
+
+**Screen saver and sleep.** While a video plays, Spool calls `SetThreadExecutionState` with `ES_CONTINUOUS`, `ES_DISPLAY_REQUIRED`, and `ES_SYSTEM_REQUIRED`. Windows then keeps the display on and the computer awake, and the lock screen timer does not start. The conditions are the ones listed under [Screen saver and idle inhibition](#screen-saver-and-idle-inhibition): a video track that is not cover art is selected and nothing is paused or stopped. Spool gives the request back one second after those stop being true and when the window closes. Windows drops the request when the program exits, so a crash does not leave the computer awake. Playback > Keep Screen Awake During Video turns it off. If Windows refuses the call, the status bar says so once. Group policy can override what a program asks for.
+
+**One window for every launch.** The first copy listens on a named pipe that has the form `spool-<tag>`. The tag comes from the user name and the Windows session number, so each person on a shared machine and each remote desktop session has a separate copy. A lock file in the temporary folder serializes launches at the same moment. A later launch connects to the pipe, sends its files and options, and exits. Before it sends them, it allows the running copy to take the foreground, which is what lets the running window come forward when a launch comes from another program. Windows can still decide to flash the task bar button in place of switching, as it does for any program. `--new-instance` skips all of this, and `--enqueue` adds to the running copy's playlist. The handoff works without D-Bus and has no Wayland token. The other rules (relative paths, URLs, three seconds to answer, and the fallback to a new window) match the Linux description.
+
+**Media keys.** Spool registers Play/Pause, Stop, Next Track, and Previous Track with Windows through `RegisterHotKey`, and unregisters them when playback goes idle. Keep these points in mind:
+
+- Windows gives one key to one program. If another player or a browser registered the key first, Windows keeps the key with that program, and Spool's registration of that key fails silently. Close the other program (or turn off its media key handling) and open the file in Spool again, so that Spool registers the key.
+- A registered key reaches Spool whichever program is in front, including when Spool is minimized.
+- While Spool is idle (no file open) the keys are not registered, so they go to whatever program would normally get them.
+- Spool does not publish to the Windows media overlay (the System Media Transport Controls), so the volume flyout and the lock screen do not show the title or the cover art. There is no equivalent of `playerctl` either.
+
+**File types and the Start menu.** The installer adds a Start menu entry and, when you choose the file type groups, registers a `Spool.Media` program ID with an Open and an Enqueue command and lists it under each extension's Open with entries. The Enqueue command is `spool.exe --enqueue "%1"`, which adds a file to the running window's playlist. The installer cannot make Spool the default program, because Windows 10 and 11 reserve that for the person. Settings > Apps > Default apps does it, as does Open with > Choose another app > Always. The installer's last page opens that Settings page. The portable zip registers nothing.
+
+**Icons.** Windows has no icon theme, so the buttons and menus use Qt's built-in set of media icons. The program icon is built into `spool.exe`.

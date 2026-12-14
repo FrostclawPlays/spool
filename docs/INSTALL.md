@@ -1,6 +1,8 @@
 # Installing Spool
 
-Spool is built from source. An installer for each distribution family sets up everything Spool needs and then builds and installs it: a full FFmpeg, the GPU decode packages for the graphics hardware it finds, the build dependencies, and the Qt plugins. There are no prebuilt packages yet (no Flatpak, AppImage, `.deb`, `.rpm`, or AUR package). NixOS has a package definition and a flake in place of an installer script.
+On Linux, Spool is built from source. An installer for each distribution family sets up everything Spool needs and then builds and installs it: a full FFmpeg, the GPU decode packages for the graphics hardware it finds, the build dependencies, and the Qt plugins. There are no prebuilt Linux packages yet (no Flatpak, AppImage, `.deb`, `.rpm`, or AUR package). NixOS has a package definition and a flake in place of an installer script.
+
+On Windows 10 and 11, Spool comes as an installer and as a portable zip that carry Qt, libmpv, and FFmpeg. See [Windows](#windows-10-and-11).
 
 - [Quick start](#quick-start)
 - [Requirements](#requirements)
@@ -12,10 +14,13 @@ Spool is built from source. An installer for each distribution family sets up ev
 - [openSUSE](#opensuse)
 - [NixOS](#nixos)
 - [Other distributions](#other-distributions)
+- [Windows 10 and 11](#windows-10-and-11)
 - [Checking the installation](#checking-the-installation)
 - [Updating and uninstalling](#updating-and-uninstalling)
 
 ## Quick start
+
+This section is for Linux. On Windows, go to [Windows 10 and 11](#windows-10-and-11).
 
 ```sh
 git clone https://github.com/FrostclawPlays/spool.git
@@ -57,10 +62,11 @@ The optional Wayland features need Qt 6.5. On Qt 6.4, which Ubuntu 24.04 ships, 
 
 ## Support status
 
-How each installer has been checked, so you know what to expect:
+How each installer has been checked, so you know what to expect.
 
 | Distribution | Releases | Checked how |
 | --- | --- | --- |
+| Windows | 10 and 11, 64-bit | Written and compile-checked without a Windows machine. The workflow `.github/workflows/windows.yml` builds the program with MSYS2, makes the installer and the zip, and tests the program folder and the installer (install, update, uninstall) on a GitHub Windows runner. Those runners have no GPU and no screen, so video on a monitor and hardware decoding still need a trial on real hardware. |
 | Fedora | Current Fedora releases (the ones RPM Fusion supports) | Developed and used on Fedora 44 with KDE Plasma on Wayland. The installer ran there. |
 | Ubuntu | 24.04 and newer | A complete install (dependencies, build, install, hardware report) ran in a clean Ubuntu 24.04 container. Package names for 26.04 were checked against the package listings. |
 | Debian | 13 (trixie) and newer | Package names checked against Debian's package listings. The installer has not run on Debian. |
@@ -351,16 +357,97 @@ Make sure your FFmpeg has H.264, HEVC, and AAC if you need them (`ffmpeg -hide_b
 
 Other CMake options are in [ARCHITECTURE.md](ARCHITECTURE.md#build-options).
 
+## Windows 10 and 11
+
+Spool for Windows needs 64-bit Windows 10 or Windows 11. It comes in two forms, and both carry Qt, libmpv, and FFmpeg, so nothing else needs installing:
+
+| File | What it is |
+| --- | --- |
+| `Spool-<version>-windows-x64-setup.exe` | The installer. It puts Spool in `C:\Program Files\Spool`, adds a Start menu entry, and can add Spool to the Open with list of video and audio files. |
+| `Spool-<version>-windows-x64-portable.zip` | The same program folder without an installer. Unzip it anywhere and run `spool.exe`. |
+
+Both are attached to each release on the repository's Releases page, and the Windows workflow on GitHub Actions makes them for every commit.
+
+### Installing
+
+1. Run the installer. Windows asks for administrator rights, because it installs for all users.
+2. **SmartScreen.** The installer and `spool.exe` are not signed with a code-signing certificate, which costs money every year and which this project does not have. Windows can show "Windows protected your PC" for a file that is new and unsigned. Choose **More info**, then **Run anyway**. The full source and the workflow that builds the files are in the repository, so you can build them yourself (see [below](#building-on-windows)).
+3. The Components page offers a desktop shortcut and two groups of file types, video files and audio files with playlists. Each group adds Spool to the Open with list of those types.
+4. Windows 10 and 11 let only the person choose the default program for a file type, and an installer cannot change it. The last page of the installer has a checkbox that opens Settings > Apps > Default apps. You can also right-click a file, choose Open with > Choose another app, pick Spool, and choose Always.
+
+To install without a window, run `Spool-<version>-windows-x64-setup.exe /S`. Add `/D=C:\Tools\Spool` as the last argument to choose the folder. A silent install registers every file type and makes no desktop shortcut.
+
+**Updating.** Run the newer installer. It removes the files of the installed version first, so files that the new version no longer has do not stay behind. Settings, saved playlists, and resume positions are kept.
+
+**Uninstalling.** Use Settings > Apps > Installed apps > Spool > Uninstall, or run `uninstall.exe` in the installation folder. It removes the files that the installer put there and the registry entries for the file types, and leaves other files in that folder alone. Spool's settings stay in the registry key `HKEY_CURRENT_USER\Software\Spool`, and saved playlists and resume positions stay in `%LOCALAPPDATA%\spool`. Delete them for a clean start.
+
+**Portable zip.** The zip makes no registry entries for file types and no shortcuts. Spool still saves its settings in the registry and its playlists in `%LOCALAPPDATA%\spool`, so a copy on a USB stick leaves those on the computer it ran on. Delete the folder to remove the program.
+
+### What is in the package
+
+- Spool, `spool.exe`, and `spool.com`, a small console program that starts `spool.exe` and waits for it, so that command-line output shows up in the terminal.
+- Qt 6, libmpv, and the FFmpeg libraries, built by the [MSYS2](https://www.msys2.org) project, together with every other library they load.
+- `COMPONENTS.txt`, which lists every library with the MSYS2 package and version it came from, `NOTICE.txt`, which names the licenses and where the sources are, and `LICENSE.txt`.
+
+libmpv decodes through the same FFmpeg libraries that Spool reads, so Help > Codec and Format Support describes what libmpv will play.
+
+### Command line
+
+`spool.exe` is a window program, and a terminal does not wait for those or show their text. `spool.com` fixes that. In Command Prompt or PowerShell:
+
+```bat
+"C:\Program Files\Spool\spool.com" --version
+"C:\Program Files\Spool\spool.com" --hw-report
+```
+
+The installer does not change the `PATH`. With `C:\Program Files\Spool` on the `PATH`, `spool --hw-report` works, because Windows finds `.com` files before `.exe` files. Running `spool.exe --hw-report` from a terminal prints the report as well, but the prompt comes back first and the text arrives after it.
+
+Opening files works from either one: `spool.exe movie.mkv`, `spool.exe --enqueue song.flac`. See the [user guide](USER-GUIDE.md#starting-spool).
+
+### Hardware decoding on Windows
+
+NVIDIA, AMD, and Intel GPUs decode video in hardware through the graphics driver. Install the current driver from your GPU maker or from Windows Update, and nothing else. [HARDWARE-DECODE.md](HARDWARE-DECODE.md#windows) explains the Windows report and the decoder menu.
+
+### Building on Windows
+
+The build uses MSYS2's UCRT64 environment. After installing MSYS2, open the **MSYS2 UCRT64** shell and run:
+
+```sh
+pacman -S --needed git \
+    mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja \
+    mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-qt6-base mingw-w64-ucrt-x86_64-qt6-tools \
+    mingw-w64-ucrt-x86_64-mpv mingw-w64-ucrt-x86_64-ffmpeg mingw-w64-ucrt-x86_64-python
+git clone https://github.com/FrostclawPlays/spool.git
+cd spool
+bash packaging/windows/build-windows.sh
+```
+
+The script builds Spool, copies Qt and every library it needs into `dist/Spool`, and makes the zip. It also makes the installer when [NSIS](https://nsis.sourceforge.io) is installed (`makensis` on the `PATH` or in `C:\Program Files (x86)\NSIS`). The results are in `dist/`. `packaging/windows/build-windows.sh` has the details and the environment variables it reads.
+
+For development, build as on Linux inside the same shell: `cmake -S . -B build -G Ninja && cmake --build build`, and run `build/spool.exe` from that shell, where the libraries are on the `PATH`.
+
+### What differs from the Linux version
+
+- Media keys work through keys that Spool registers with Windows while a file is open (Play/Pause, Stop, Next, Previous). Windows gives a key to one program, so a media player that registered first keeps it. There is no equivalent of MPRIS, so Windows' media overlay does not show Spool.
+- The screen and the computer stay awake during video through `SetThreadExecutionState`. There is no Wayland, D-Bus, or VA-API.
+- Icons for the buttons come from Qt's own set, because Windows has no icon theme.
+- The second-launch handoff uses a named pipe, and Windows is told that the running copy may take the focus.
+- Everything else (playlists, resume, equalizer, video settings, chapters, A-B loop, screenshots, the codec dialog) is the same code.
+
 ## Checking the installation
 
 ```sh
-spool --version        # prints "Spool 1.0"
+spool --version        # prints "Spool 1.1"
 spool --hw-report      # tests each hardware decoder in layers
 ```
+
+On Windows, use `spool.com` in place of `spool` (see [Command line](#command-line)).
 
 In Spool, Help > Codec and Format Support lists every decoder, container, and protocol in the FFmpeg build, and Help > Hardware Decode Check shows the same report as `--hw-report`. Open a file, choose Playback > Hardware Decoder, and read `hwdec:` in the status bar to see what decodes the picture.
 
 ## Updating and uninstalling
+
+This section covers Linux. The Windows installer updates and uninstalls as described under [Windows 10 and 11](#installing).
 
 To update, pull the new source and run the installer again (`git pull && ./install.sh`). On NixOS, update the flake input (`nix flake update spool`) or run `nix profile upgrade spool`.
 

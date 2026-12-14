@@ -15,6 +15,10 @@
 
 #include <cstdio>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
+
 namespace {
 
 constexpr int kProtocolVersion = 1;
@@ -66,14 +70,38 @@ bool decode(const QByteArray &line, SingleInstance::Request *request)
 
 // One socket per user and per display, so a copy on another display, or in another
 // login session with its own runtime directory, is not mistaken for this one.
+//
+// Windows has no socket files. A local socket there is a named pipe, and pipe names
+// are shared by everyone on the machine, so the name carries the user and the
+// session: two people on one machine, or the same person in two remote sessions,
+// each get their own copy of Spool.
 QString SingleInstance::socketPath()
 {
+#ifdef Q_OS_WIN
+    DWORD session = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session);
+    const QByteArray identity = qgetenv("USERNAME") + '|' + QByteArray::number(static_cast<qulonglong>(session));
+    const QString tag = QString::fromLatin1(QCryptographicHash::hash(identity, QCryptographicHash::Sha1).toHex().left(12));
+    return QStringLiteral("spool-") + tag;
+#else
     QString directory = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (directory.isEmpty())
         directory = QDir::tempPath();
     const QByteArray display = qgetenv("WAYLAND_DISPLAY") + '|' + qgetenv("DISPLAY");
     const QString tag = QString::fromLatin1(QCryptographicHash::hash(display, QCryptographicHash::Sha1).toHex().left(8));
     return directory + QStringLiteral("/spool-") + tag + QStringLiteral(".sock");
+#endif
+}
+
+// The lock that makes the choice between "first copy" and "later launch" one step.
+// A pipe name is no file name, so on Windows the lock sits in the temporary folder.
+QString SingleInstance::lockPath(const QString &socket)
+{
+#ifdef Q_OS_WIN
+    return QDir::tempPath() + QLatin1Char('/') + socket + QStringLiteral(".lock");
+#else
+    return socket + QStringLiteral(".lock");
+#endif
 }
 
 SingleInstance::Request SingleInstance::makeRequest(const QStringList &arguments, bool enqueue, bool shuffle)
@@ -94,6 +122,12 @@ SingleInstance::Request SingleInstance::makeRequest(const QStringList &arguments
 // Sends the request and waits for the running copy to say it has it.
 bool SingleInstance::forward(const QString &path, const Request &request)
 {
+#ifdef Q_OS_WIN
+    // Windows keeps a window from taking the focus unless the program in front allows
+    // it. This process was just started by the person, which is why it may hand the
+    // permission on to the copy that shows the files.
+    AllowSetForegroundWindow(ASFW_ANY);
+#endif
     QLocalSocket socket;
     socket.connectToServer(path);
     if (!socket.waitForConnected(kConnectTimeoutMs))
@@ -117,7 +151,7 @@ SingleInstance::Role SingleInstance::claim(const Request &request, SingleInstanc
     // Two launches at the same moment, as when a file manager starts one copy per
     // file, must not both become the first copy. The lock covers the whole
     // decision, so the second launch sees the socket the first one made.
-    QLockFile lock(path + QStringLiteral(".lock"));
+    QLockFile lock(lockPath(path));
     lock.setStaleLockTime(15000);
     if (!lock.tryLock(kLockTimeoutMs))
         return Role::Alone;
