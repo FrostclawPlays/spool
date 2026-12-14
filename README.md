@@ -1,6 +1,6 @@
 # Spool
 
-A native media player for Linux and Windows, built with Qt 6, libmpv, and FFmpeg.
+A multimedia player for Linux and Windows, built with Qt 6, libmpv, and FFmpeg.
 
 ![Spool playing a video with the playlist panel open](docs/images/spool-main.png)
 
