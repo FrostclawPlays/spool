@@ -54,6 +54,9 @@ jobs:
           ffmpeg -hide_banner -version | head -n 3
           echo "encoders:"; ffmpeg -hide_banner -encoders | grep -E 'libx264|libx265|libvpx|libaom|libsvtav1' || true
           echo "hardware acceleration methods:"; ffmpeg -hide_banner -hwaccels
+          echo "libmpv files:"; ls -l /ucrt64/bin/libmpv* /ucrt64/lib/libmpv* /ucrt64/include/mpv || true
+          echo "mpv.pc:"; cat /ucrt64/lib/pkgconfig/mpv.pc || true
+          echo "pkg-config for mpv:"; pkg-config --cflags --libs mpv
 
       - name: Build and pack
         shell: msys2 {0}

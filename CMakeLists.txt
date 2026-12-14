@@ -23,6 +23,45 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS ${SPOOL_QT_COMPONENTS})
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavcodec libavformat libavutil)
+
+# MSYS2's pkgconf rewrites "/ucrt64/include" into the folder that the toolchain really
+# lives in, but only for some .pc files (mpv.pc is one that it leaves alone). The
+# native CMake cannot find a path in that form, and it refuses to generate the build.
+# Map such a path onto the toolchain's folder, and drop one that is the toolchain's own
+# include folder, which the compiler searches without being told.
+if(WIN32)
+    get_filename_component(_spool_compiler_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    get_filename_component(_spool_toolchain_root "${_spool_compiler_bin}/.." ABSOLUTE)
+    foreach(_spool_target PkgConfig::MPV PkgConfig::FFMPEG)
+        get_target_property(_spool_dirs ${_spool_target} INTERFACE_INCLUDE_DIRECTORIES)
+        if(NOT _spool_dirs)
+            continue()
+        endif()
+        set(_spool_kept "")
+        foreach(_spool_dir IN LISTS _spool_dirs)
+            set(_spool_native "${_spool_dir}")
+            if(NOT EXISTS "${_spool_native}"
+                    AND _spool_dir MATCHES "^/(ucrt64|mingw64|clang64|clangarm64)(/.*)?$")
+                set(_spool_native "${_spool_toolchain_root}${CMAKE_MATCH_2}")
+            endif()
+            get_filename_component(_spool_native "${_spool_native}" ABSOLUTE)
+            if(_spool_native STREQUAL "${_spool_toolchain_root}/include")
+                continue()
+            endif()
+            if(EXISTS "${_spool_native}")
+                list(APPEND _spool_kept "${_spool_native}")
+            else()
+                message(STATUS "Spool: ignoring the include folder ${_spool_dir} of ${_spool_target}: it does not exist")
+            endif()
+        endforeach()
+        if(_spool_kept)
+            set_property(TARGET ${_spool_target} PROPERTY INTERFACE_INCLUDE_DIRECTORIES "${_spool_kept}")
+        else()
+            set_property(TARGET ${_spool_target} PROPERTY INTERFACE_INCLUDE_DIRECTORIES)
+        endif()
+    endforeach()
+endif()
+
 # libva is optional. With it, the hardware check lists the decode profiles of
 # each GPU's VA-API driver (AMD UVD and VCN, Intel Quick Sync). Windows has no
 # VA-API: the hardware check asks Direct3D 11 instead.
